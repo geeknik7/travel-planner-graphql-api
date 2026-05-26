@@ -1,0 +1,149 @@
+{
+  "info": {
+    "name": "Travel Planner GraphQL API",
+    "description": "Manual test collection for the Travel Planner GraphQL API.\n\nStart the server first:\n\n    npm install\n    npm run dev\n\nThe `baseUrl` collection variable defaults to http://localhost:4000. Every request below POSTs to `{{baseUrl}}/graphql` except the health check.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": ["{{baseUrl}}"],
+          "path": ["health"]
+        },
+        "description": "Liveness probe. Returns { \"status\": \"ok\" }."
+      }
+    },
+    {
+      "name": "City suggestions",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "graphql",
+          "graphql": {
+            "query": "query CitySuggestions($q: String!, $limit: Int) {\n  citySuggestions(query: $q, limit: $limit) {\n    id\n    name\n    country\n    region\n    latitude\n    longitude\n    population\n  }\n}",
+            "variables": "{\n  \"q\": \"Berl\",\n  \"limit\": 5\n}"
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/graphql",
+          "host": ["{{baseUrl}}"],
+          "path": ["graphql"]
+        },
+        "description": "Autocomplete-style lookup from partial text."
+      }
+    },
+    {
+      "name": "Weather forecast (by coordinates)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "graphql",
+          "graphql": {
+            "query": "query Forecast($lat: Float!, $lon: Float!, $days: Int) {\n  weatherForecast(latitude: $lat, longitude: $lon, days: $days) {\n    timezone\n    days {\n      date\n      weatherDescription\n      temperatureMaxC\n      temperatureMinC\n      precipitationMm\n      snowfallCm\n      windSpeedMaxKph\n    }\n    activityRanking {\n      activity\n      score\n      reason\n    }\n  }\n}",
+            "variables": "{\n  \"lat\": 52.52,\n  \"lon\": 13.41,\n  \"days\": 3\n}"
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/graphql",
+          "host": ["{{baseUrl}}"],
+          "path": ["graphql"]
+        },
+        "description": "Forecast plus activity ranking for an explicit lat/long (Berlin)."
+      }
+    },
+    {
+      "name": "Forecast for city (convenience)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "graphql",
+          "graphql": {
+            "query": "query ForecastForCity($q: String!, $days: Int) {\n  forecastForCity(query: $q, days: $days) {\n    latitude\n    longitude\n    timezone\n    activityRanking {\n      activity\n      score\n      reason\n    }\n  }\n}",
+            "variables": "{\n  \"q\": \"Chamonix\",\n  \"days\": 5\n}"
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/graphql",
+          "host": ["{{baseUrl}}"],
+          "path": ["graphql"]
+        },
+        "description": "Resolves the best-matching city and returns its forecast in one call. A snowy mountain town like Chamonix should rank SKIING near the top."
+      }
+    },
+    {
+      "name": "City -> forecast -> ranking (graph traversal)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "graphql",
+          "graphql": {
+            "query": "query CityWithForecast($q: String!, $days: Int) {\n  citySuggestions(query: $q, limit: 1) {\n    name\n    country\n    forecast(days: $days) {\n      timezone\n      days {\n        date\n        weatherDescription\n        temperatureMaxC\n        snowfallCm\n      }\n      activityRanking {\n        activity\n        score\n      }\n    }\n  }\n}",
+            "variables": "{\n  \"q\": \"Lisbon\",\n  \"days\": 5\n}"
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/graphql",
+          "host": ["{{baseUrl}}"],
+          "path": ["graphql"]
+        },
+        "description": "City, its forecast, and the ranking in a single round trip - the point of modelling this as a graph."
+      }
+    },
+    {
+      "name": "Empty query (validation error)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "graphql",
+          "graphql": {
+            "query": "query {\n  citySuggestions(query: \"\") {\n    id\n  }\n}",
+            "variables": ""
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/graphql",
+          "host": ["{{baseUrl}}"],
+          "path": ["graphql"]
+        },
+        "description": "Expected: a GraphQL error with extensions.code = BAD_USER_INPUT."
+      }
+    },
+    {
+      "name": "No matching city (returns null)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "graphql",
+          "graphql": {
+            "query": "query {\n  forecastForCity(query: \"zzzzzzzz\") {\n    latitude\n  }\n}",
+            "variables": ""
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/graphql",
+          "host": ["{{baseUrl}}"],
+          "path": ["graphql"]
+        },
+        "description": "Expected: data.forecastForCity is null, with no errors."
+      }
+    }
+  ]
+}
